@@ -26,7 +26,7 @@ class SiteDatabase:
         self.metrics = get_metrics_collector()
         self._log_count = 0   # in-memory counter — avoids SQLite COUNT query on every /status call
         self._init_connection()
-        self.seed_data()  # Tạo dữ liệu test ban đầu
+        # seed_data() đã disabled - dữ liệu thật từ Olist đã được load sẵn
     
     def _init_connection(self):
         """Initialize database connection and create tables"""

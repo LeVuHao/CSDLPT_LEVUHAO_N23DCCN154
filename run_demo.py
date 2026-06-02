@@ -12,6 +12,14 @@ import requests
 # Change to project directory
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
+FAST_DEMO = os.environ.get("FAST_DEMO", "1") != "0"
+STARTUP_TIMEOUT = 6 if FAST_DEMO else 10
+POLL_INTERVAL = 0.25 if FAST_DEMO else 0.5
+TRANSACTION_TIMEOUT = 20 if FAST_DEMO else 30
+POST_TX_DELAY = 0.5 if FAST_DEMO else 2
+METRICS_DELAY = 0.5 if FAST_DEMO else 1
+
+
 def start_service(module_name, port):
     """Start a service in background"""
     print("Starting %s on port %d..." % (module_name, port))
@@ -21,6 +29,7 @@ def start_service(module_name, port):
         stderr=subprocess.PIPE
     )
     return p
+
 
 def wait_for_service(url, name, timeout=15):
     """Wait for service to be ready"""
@@ -34,9 +43,10 @@ def wait_for_service(url, name, timeout=15):
                 return True
         except:
             pass
-        time.sleep(0.5)
+        time.sleep(POLL_INTERVAL)
     print("  [FAIL] %s failed to start" % name)
     return False
+
 
 def main():
     print("=" * 60)
@@ -46,19 +56,19 @@ def main():
     # Start all services
     print("\n[1/4] Starting Order Site (8001)...")
     p1 = start_service("src.sites.order_site", 8001)
-    wait_for_service("http://localhost:8001/status", "Order Site", timeout=10)
+    wait_for_service("http://localhost:8001/status", "Order Site", timeout=STARTUP_TIMEOUT)
     
     print("[2/4] Starting Inventory Site (8002)...")
     p2 = start_service("src.sites.inventory_site", 8002)
-    wait_for_service("http://localhost:8002/status", "Inventory Site", timeout=10)
+    wait_for_service("http://localhost:8002/status", "Inventory Site", timeout=STARTUP_TIMEOUT)
     
     print("[3/4] Starting Payment Site (8003)...")
     p3 = start_service("src.sites.payment_site", 8003)
-    wait_for_service("http://localhost:8003/status", "Payment Site", timeout=10)
+    wait_for_service("http://localhost:8003/status", "Payment Site", timeout=STARTUP_TIMEOUT)
     
     print("[4/4] Starting Coordinator (9000)...")
     p0 = start_service("src.coordinator.coordinator", 9000)
-    wait_for_service("http://localhost:9000/status", "Coordinator", timeout=10)
+    wait_for_service("http://localhost:9000/status", "Coordinator", timeout=STARTUP_TIMEOUT)
     
     # Wait for all services
     print("\n" + "=" * 60)
@@ -99,7 +109,7 @@ def main():
         r = requests.post(
             "http://localhost:9000/transaction/submit",
             json={"transaction_id": transaction_id, "participants": [1, 2, 3], "operations": operations},
-            timeout=30
+            timeout=TRANSACTION_TIMEOUT
         )
         result = r.json()
         print("    Status: %s" % result.get('status', 'unknown').upper())
@@ -108,7 +118,7 @@ def main():
     except Exception as e:
         print("    Error: %s" % e)
     
-    time.sleep(2)
+    time.sleep(POST_TX_DELAY)
     
     # Test ABORT
     print("\n>>> Test ABORT (giao dich that bai - product 99999 khong ton tai)...")
@@ -125,7 +135,7 @@ def main():
         r = requests.post(
             "http://localhost:9000/transaction/submit",
             json={"transaction_id": transaction_id, "participants": [1, 2, 3], "operations": operations},
-            timeout=30
+            timeout=TRANSACTION_TIMEOUT
         )
         result = r.json()
         print("    Status: %s" % result.get('status', 'unknown').upper())
@@ -135,7 +145,7 @@ def main():
         print("    Error: %s" % e)
     
     # Get metrics
-    time.sleep(1)
+    time.sleep(METRICS_DELAY)
     print("\n" + "-" * 60)
     print("   METRICS (Disk I/O)")
     print("-" * 60)
